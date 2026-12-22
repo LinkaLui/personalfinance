@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="robots" content="noindex, nofollow">
+<title>月收支</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root {
+  --bg: #f4f6f8; --card: #ffffff; --text: #1b2430; --muted: #6b7684; --line: #e3e8ee;
+  --accent: #0f766e; --accent-soft: #d9f0ed; --warn: #b45309; --warn-soft: #fdecc8;
+  --over: #b91c1c; --over-soft: #fbdcdc; --bar: #e7ecf1; --shadow: 0 1px 2px rgba(0,0,0,.06);
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11161c; --card: #1a222b; --text: #e8edf2; --muted: #9aa6b3; --line: #2a3541;
+    --accent: #34d3c0; --accent-soft: #123a36; --warn: #f5b04a; --warn-soft: #3b2c10;
+    --over: #f87171; --over-soft: #3d1717; --bar: #2a3541; --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+.num { font-variant-numeric: tabular-nums; }
+
+/* ---------- 版面骨架 ---------- */
+.app { min-height: 100vh; display: flex; flex-direction: column; padding-bottom: 72px; }
+header.top { position: sticky; top: 0; z-index: 5; background: var(--bg);
+  display: flex; align-items: center; gap: 8px; padding: 12px 16px; padding-top: calc(12px + env(safe-area-inset-top));
+  border-bottom: 1px solid var(--line); }
+header.top h1 { font-size: 18px; margin: 0; flex: 1; }
+.monthnav { display: flex; align-items: center; gap: 4px; }
+.icon-btn { min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--card); display: inline-grid; place-items: center; }
+.icon-btn:disabled { opacity: .4; cursor: default; }
+#monthSelect { min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); padding: 0 10px; }
+main { flex: 1; padding: 16px; display: grid; gap: 16px; align-content: start; max-width: 1280px; width: 100%; margin: 0 auto; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+.card h2 { font-size: 15px; margin: 0 0 12px; color: var(--muted); font-weight: 600; }
+
+/* 底部分頁列（手機） */
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--card);
+  border-top: 1px solid var(--line); display: flex; padding-bottom: env(safe-area-inset-bottom); }
+nav.tabs button { flex: 1; min-height: 56px; border: 0; background: none; color: var(--muted); font-size: 13px; }
+nav.tabs button[aria-selected="true"] { color: var(--accent); font-weight: 700; }
+.pane[hidden] { display: none; }
+
+/* ---------- 投資（唯讀） ---------- */
+.invlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.inv { border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+.inv > button.head { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 56px; }
+.inv .nm { font-weight: 700; overflow-wrap: anywhere; }
+.inv .sub2 { color: var(--muted); font-size: 12px; }
+.inv .pl { font-weight: 700; text-align: right; white-space: nowrap; }
+.inv .pl.up { color: var(--accent); } .inv .pl.down { color: var(--warn); }
+.inv .detail { padding: 0 12px 12px; display: grid; gap: 10px; }
+.inv .tr { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; font-size: 13px; padding: 4px 0; border-top: 1px dashed var(--line); }
+.inv .tr .k { color: var(--muted); }
+#paneOv:not([hidden]), #paneAdd:not([hidden]), #paneSummary:not([hidden]), #paneAccts:not([hidden]), #paneFlow:not([hidden]) { display: grid; gap: 16px; align-content: start; }
+.ovgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.ovtile { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.ovtile .k { font-size: 12px; color: var(--muted); }
+.ovtile .v { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+.segs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+/* ---------- 總覽 ---------- */
+.hero { display: grid; gap: 12px; }
+.hero .big { font-size: 34px; font-weight: 700; line-height: 1.1; }
+.hero .sub { color: var(--muted); font-size: 14px; }
+.bar { height: 10px; background: var(--bar); border-radius: 999px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.bar.warn > i { background: var(--warn); }
+.bar.over > i { background: var(--over); }
+.pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.over { background: var(--over-soft); color: var(--over); }
+.cats { display: grid; gap: 14px; }
+.cat .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.cat .name { font-weight: 600; }
+.cat .amt { color: var(--muted); font-size: 14px; }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; text-align: right; font-weight: 600; }
+
+/* ---------- 明細 ---------- */
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.toolbar label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; min-height: 44px; }
+.days { list-style: none; margin: 0; padding: 0; display: grid; }
+.day { padding: 12px 0; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+.day:first-child { border-top: 0; }
+.day .head { display: flex; justify-content: space-between; align-items: baseline; }
+.day .date { font-weight: 600; }
+.day.today .date::after { content: "今天"; margin-left: 8px; font-size: 12px; color: var(--accent); background: var(--accent-soft); padding: 1px 8px; border-radius: 999px; }
+.day .total { font-weight: 700; }
+.day.empty .date, .day.empty .total { color: var(--muted); font-weight: 400; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 13px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); }
+.chip b { font-weight: 600; }
+
+/* ---------- 記帳表單 ---------- */
+.col { display: grid; gap: 16px; align-content: start; }
+.form { display: grid; gap: 16px; }
+.field > label, .field > .lbl { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+.field input[type="date"], .field input[type="text"] { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--bg); }
+.amount { font-size: 28px !important; font-weight: 700; text-align: right; }
+.grid { display: grid; gap: 8px; }
+.catgrid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.paygrid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.opt { min-height: 48px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); padding: 0 4px; font-size: 15px; }
+.opt[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.opt:focus-visible, .btn:focus-visible, .icon-btn:focus-visible, nav.tabs button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.submit { width: 100%; min-height: 54px; font-size: 18px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.formmsg { min-height: 22px; font-size: 14px; color: var(--over); }
+.recent { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.recent li { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.recent .muted { color: var(--muted); }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(72px + env(safe-area-inset-bottom)); z-index: 20;
+  background: var(--text); color: var(--bg); padding: 10px 18px; border-radius: 999px; font-size: 15px; box-shadow: 0 4px 16px rgba(0,0,0,.25); max-width: 92vw; }
+.toast[hidden] { display: none; }
+.mismatch { font-size: 12px; color: var(--warn); }
+#fNoteOnly { margin-top: 8px; width: 100%; border: 1px dashed var(--line); color: var(--muted); }
+#fNoteOnly:disabled { opacity: .5; }
+#editDlg .actions { justify-content: space-between; flex-wrap: nowrap; }
+.queuebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 16px; background: var(--warn-soft); color: var(--warn); font-size: 14px; }
+.queuebar[hidden] { display: none; }
+.queuebar span { flex: 1; min-width: 160px; }
+.btn.small { min-height: 36px; padding: 0 12px; font-size: 14px; border-color: var(--warn); color: var(--warn); background: none; }
+#queueDlg ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+#queueDlg li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+#queueDlg li .st { display: block; font-size: 12px; color: var(--muted); }
+#queueDlg li.bad .st { color: var(--over); }
+.swipe { position: relative; overflow: hidden; margin: 0 -8px; border-radius: 8px; display: block !important; }
+.swipe-body { display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px; background: var(--card); transition: transform .18s ease; touch-action: pan-y; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.swipe.dragging .swipe-body { transition: none; }
+.swipe-actions { position: absolute; top: 0; right: 0; bottom: 0; display: flex; }
+.swipe-actions button { width: 64px; border: 0; color: #fff; font-size: 14px; font-weight: 600; }
+.swipe-actions .sa-edit { background: #3b7ddd; }
+.swipe-actions .sa-del { background: #e5534b; }
+.swipe.swiped .swipe-body { transform: translateX(-128px); }
+.swipe-hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+#auditOut, #verifyOut { max-height: 220px; overflow: auto; }
+
+/* ---------- 帳戶金流 ---------- */
+.field select { width: 100%; min-height: 48px; border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--bg); color: inherit; font: inherit; }
+.flowacc { list-style: none; margin: 0; padding: 0; display: grid; }
+.flowacc li + li { border-top: 1px solid var(--line); }
+.flowacc button.row { width: 100%; display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; min-height: 48px; padding: 8px; border: 0; background: none; font: inherit; color: inherit; text-align: left; border-radius: 10px; cursor: pointer; }
+.flowacc button.row[aria-current="true"] { background: var(--accent-soft); }
+.flowacc .bal { font-weight: 700; text-align: right; }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.badge.ok { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.badge.diff { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+.fl { list-style: none; margin: 12px 0 0; padding: 0; display: grid; }
+.fl li { display: grid; grid-template-columns: 92px 1fr; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.fl li:first-child { border-top: 0; }
+.fl .fd { color: var(--muted); font-size: 14px; }
+.chipbtn.in { border-color: var(--accent); color: var(--accent); }
+.mx { display: block; }
+.mx.in { color: var(--accent); }
+
+/* ---------- 帳戶與對帳 ---------- */
+.accts { list-style: none; margin: 0; padding: 0; display: grid; }
+.accts li { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.accts li:first-child { border-top: 0; }
+.accts .nm { font-weight: 600; }
+.accts .sub { font-size: 12px; color: var(--muted); grid-column: 1; }
+.accts .amt { text-align: right; font-weight: 700; }
+.accts li.subtotal { background: var(--bg); margin: 0 -8px; padding-left: 8px; padding-right: 8px; border-radius: 8px; }
+.stbtn { min-height: 36px; min-width: 64px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); font-size: 14px; padding: 0 12px; }
+.stbtn.s-ok { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); font-weight: 700; }
+.stbtn.s-tr { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); font-weight: 700; }
+.stbtn.s-no { color: var(--muted); }
+.inc { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 8px 0; }
+.inc .num { font-weight: 700; }
+.btn.tiny { min-height: 32px; padding: 0 10px; font-size: 13px; }
+/* 格子預設會被內容撐開；讓容器可以縮小，寬表格只在自己的捲動區裡捲動 */
+main > *, .col, .col > .pane, .pane > .card, .pane > details { min-width: 0; max-width: 100%; }
+.matrix-wrap { overflow-x: auto; margin-top: 8px; max-width: 100%; -webkit-overflow-scrolling: touch; }
+.matrix { border-collapse: collapse; font-size: 12px; min-width: 760px; width: 100%; }
+.matrix th, .matrix td { border: 1px solid var(--line); padding: 3px 5px; text-align: right; white-space: nowrap; }
+.matrix th:first-child, .matrix td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); }
+.matrix td.cur, .matrix th.cur { background: var(--accent-soft); }
+.matrix .st { display: block; font-size: 10px; color: var(--muted); }
+.ro-note { font-size: 12px; color: var(--warn); background: var(--warn-soft); padding: 6px 10px; border-radius: 8px; margin: 0 0 8px; }
+.stopts { display: grid; gap: 8px; margin-top: 12px; }
+.stopts .btn { width: 100%; }
+.stopts .btn.cur { background: var(--accent); color: #fff; }
+
+/* ---------- 圖表 ---------- */
+.chart svg, .donut-svg svg { width: 100%; height: auto; display: block; }
+/* 放不下時，圖例自動換到圖的下面，不會把名稱擠成直排 */
+.donut { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: center; justify-content: center; }
+.donut-svg { flex: 0 0 150px; width: 150px; max-width: 100%; }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.donut .legend { flex: 1 1 230px; min-width: 230px; }
+.legend li { display: grid; grid-template-columns: 12px minmax(3em, 1fr) auto 48px; gap: 8px; align-items: center; }
+.legend .ln { white-space: nowrap; }
+.legend .dot { width: 12px; height: 12px; border-radius: 4px; display: block; }
+.legend .lv { color: var(--text); }
+.legend .lp { color: var(--muted); text-align: right; font-size: 13px; }
+.sharebar { display: flex; height: 14px; border-radius: 999px; overflow: hidden; background: var(--bar); margin-bottom: 12px; gap: 2px; }
+.sharebar i { display: block; height: 100%; }
+.paybars { display: grid; gap: 10px; margin-top: 14px; }
+.paybars .row { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 4px; }
+.chartnote { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; text-align: center; }
+.kpis b { display: block; font-size: 20px; }
+.kpis span { font-size: 12px; color: var(--muted); }
+.legend.compact { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); margin-top: 10px; }
+.legend.compact li { grid-template-columns: 12px 1fr; font-size: 13px; }
+.daynote { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.recent .daynote { justify-content: flex-start; }
+
+/* ---------- 狀態 ---------- */
+.state { text-align: center; color: var(--muted); padding: 48px 16px; }
+.state h2 { color: var(--text); font-size: 18px; }
+.btn { min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent); color: #fff; font-weight: 600; }
+.btn.ghost { background: none; color: var(--accent); }
+.skeleton { height: 18px; border-radius: 8px; background: linear-gradient(90deg, var(--bar), var(--line), var(--bar)); background-size: 200% 100%; animation: sk 1.2s infinite; margin: 10px 0; }
+@keyframes sk { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+/* ---------- 設定對話框 ---------- */
+dialog { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--text); padding: 20px; width: min(92vw, 460px); }
+dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog label { display: grid; gap: 6px; margin: 12px 0; font-size: 14px; color: var(--muted); }
+#settings, #queueDlg, #statusDlg, #incomeDlg, #flowDlg { position: relative; }
+.dlg-close { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.dlg-close:hover { color: var(--text); border-color: var(--accent); }
+.dlg-close:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+dialog select { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--bg); color: var(--text); }
+.btn.danger { background: none; color: #e5534b; border-color: #e5534b; }
+.chipbtn { cursor: pointer; font: inherit; font-size: 13px; color: inherit; }
+.chipbtn:hover { border-color: var(--accent); }
+.recent li.clickable { cursor: pointer; padding: 6px 8px; margin: 0 -8px; border-radius: 8px; }
+.recent li.clickable:hover { background: var(--bg); }
+dialog input { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; background: var(--bg); }
+dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.note { font-size: 13px; color: var(--muted); }
+.demo-banner { background: var(--warn-soft); color: var(--warn); text-align: center; font-size: 13px; padding: 4px; }
+
+/* ---------- 平板：兩欄、側邊導覽 ---------- */
+@media (min-width: 768px) {
+  .app { padding-bottom: 0; }
+  .toast { bottom: 24px; }
+  /* 電腦版也用分頁切換：分頁列放在標題列下方，一次顯示一個分頁 */
+  .app { display: flex; flex-direction: column; }
+  header.top { order: 0; }
+  nav.tabs { order: 1; position: static; width: 100%; max-width: 720px; margin: 12px auto 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  nav.tabs button { min-height: 44px; font-size: 15px; }
+  main { order: 2; grid-template-columns: minmax(0, 1fr); max-width: 720px; padding: 16px 24px 24px; gap: 20px; }
+  header.top { padding-left: 24px; padding-right: 24px; }
+}
+
+
+/* ---------- 瀏覽方式：總覽（所有分頁一次攤開，各用不同顏色的框線框起來） ---------- */
+body[data-view="overview"] .pane { --pc: #5f8782; border: 5px solid var(--pc); border-radius: 18px; padding: 24px 12px 12px; position: relative; margin-top: 12px; }
+body[data-view="overview"] .pane::before { content: attr(data-title); position: absolute; top: -16px; left: 16px; padding: 2px 12px; border-radius: 999px; background: var(--pc); color: #fff; font-size: 13px; font-weight: 700; }
+body[data-view="overview"] #paneSummary { --pc: #66799b; }
+body[data-view="overview"] #paneDays { --pc: #7d6d98; }
+body[data-view="overview"] #paneAccts { --pc: #a97a5d; }
+body[data-view="overview"] #paneFlow { --pc: #a56678; }
+body[data-view="overview"] #paneInv { --pc: #77875a; }
+body[data-view="overview"] #paneOth { --pc: #8c8173; }
+body[data-view="overview"] #paneOv { --pc: #5e7f86; }
+@media (prefers-color-scheme: dark) {
+  body[data-view="overview"] .pane { --pc: #8fb5b0; }
+  body[data-view="overview"] .pane::before { color: #0b1220; }
+  body[data-view="overview"] #paneSummary { --pc: #93a7c8; }
+  body[data-view="overview"] #paneDays { --pc: #b0a3c9; }
+  body[data-view="overview"] #paneAccts { --pc: #d4a98c; }
+  body[data-view="overview"] #paneFlow { --pc: #d4a0b0; }
+  body[data-view="overview"] #paneInv { --pc: #a9b88b; }
+  body[data-view="overview"] #paneOth { --pc: #c4b8a6; }
+  body[data-view="overview"] #paneOv { --pc: #95bcc4; }
+}
+@media (min-width: 768px) {
+  body[data-view="overview"] main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: 1280px; }
+  body[data-view="overview"] nav.tabs { max-width: 1280px; position: sticky; z-index: 4; background: var(--card); }
+}
+@media (min-width: 1200px) {
+  body[data-view="overview"] main { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr); max-width: 1440px; }
+  body[data-view="overview"] nav.tabs { max-width: 1440px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="demoBanner" class="demo-banner" hidden>示範資料（非真實帳目）</div>
+  <header class="top">
+    <h1>月收支</h1>
+    <div class="monthnav">
+      <button class="icon-btn" id="prevBtn" aria-label="上個月">‹</button>
+      <select id="monthSelect" aria-label="選擇月份"></select>
+      <button class="icon-btn" id="nextBtn" aria-label="下個月">›</button>
+    </div>
+    <button class="icon-btn" id="settingsBtn" aria-label="設定">⚙</button>
+  </header>
+  <div class="queuebar" id="queueBar" role="status" hidden>
+    <span id="queueText"></span>
+    <button type="button" class="btn small" id="queueRetry">重送</button>
+    <button type="button" class="btn small" id="queueView">查看</button>
+  </div>
+
+  <main id="main">
+    <div class="col" id="colLeft">
+      <section class="pane" id="paneAdd" data-title="記帳" aria-label="記帳"></section>
+      <section class="pane" id="paneSummary" data-title="本月" aria-label="本月總覽" hidden></section>
+    </div>
+    <div class="col" id="colRight">
+      <section class="pane" id="paneDays" data-title="明細" aria-label="逐日明細" hidden></section>
+      <section class="pane" id="paneAccts" data-title="帳戶" aria-label="帳戶與對帳" hidden></section>
+      <section class="pane" id="paneFlow" data-title="金流" aria-label="帳戶金流" hidden></section>
+      <section class="pane" id="paneInv" data-title="投資" aria-label="投資" hidden></section>
+      <section class="pane" id="paneOth" data-title="其他" aria-label="其他帳本" hidden></section>
+      <section class="pane" id="paneOv" data-title="資產" aria-label="資產總覽" hidden></section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tabAdd" aria-selected="true">記帳</button>
+    <button role="tab" id="tabSummary" aria-selected="false">本月</button>
+    <button role="tab" id="tabDays" aria-selected="false">明細</button>
+    <button role="tab" id="tabAccts" aria-selected="false">帳戶</button>
+    <button role="tab" id="tabFlow" aria-selected="false">金流</button>
+    <button role="tab" id="tabInv" aria-selected="false">投資</button>
+    <button role="tab" id="tabOth" aria-selected="false">其他</button>
+    <button role="tab" id="tabOv" aria-selected="false">資產</button>
+  </nav>
+</div>
+
+<dialog id="settings">
+  <button type="button" class="dlg-close" id="cfgClose" aria-label="關閉設定">✕</button>
+  <form method="dialog" id="settingsForm">
+    <h2 style="margin:0 0 4px;padding-right:44px">連線設定</h2>
+    <p class="note">這兩項只存在這台裝置的瀏覽器裡，不會寫進程式碼，也不會傳到別處。</p>
+    <label>Web App 網址（結尾是 /exec）
+      <input id="cfgUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+    </label>
+    <label>Token
+      <input id="cfgToken" type="password" autocomplete="off">
+    </label>
+    <label>這台裝置的名稱（選填，會記在操作紀錄裡）
+      <input id="cfgDevice" type="text" maxlength="20" autocomplete="off" placeholder="例如：手機、家裡電腦">
+    </label>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="cfgClear">清除</button>
+      <button type="button" class="btn ghost" id="cfgCancel">取消</button>
+      <button type="submit" class="btn" id="cfgSave" value="save">儲存</button>
+    </div>
+  </form>
+  <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+  <p class="note" style="margin:0 0 8px">瀏覽方式（只存在這台裝置，選了馬上生效）：<br>「分頁」一次看一個分頁；「總覽」把所有分頁攤開，每個分頁用不同顏色的框線框起來，下方分頁按鈕改成跳到該區塊。</p>
+  <div class="segs" role="group" aria-label="瀏覽方式">
+    <button type="button" class="chipbtn" id="viewTabs" aria-pressed="true">分頁</button>
+    <button type="button" class="chipbtn" id="viewOverview" aria-pressed="false">總覽</button>
+  </div>
+  <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+  <p class="note">數字檢查：把目前月份的各筆金額重新加總，和試算表的統計列比對（唯讀）。</p>
+  <button type="button" class="btn ghost" id="verifyBtn">檢查目前月份</button>
+  <pre id="verifyOut" class="note" style="white-space:pre-wrap;margin:8px 0 0"></pre>
+  <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+  <p class="note">月初建立新月份：依最新月份的下一個月，複製上月的「收支」與「帳戶金流」分頁（已存在就不會重複建立）。</p>
+  <button type="button" class="btn ghost" id="mkBtn">建立下個月分頁</button>
+  <pre id="mkOut" class="note" style="white-space:pre-wrap;margin:8px 0 0"></pre>
+  <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+  <p class="note">操作紀錄：伺服器記下每次新增、修改、刪除（需要在伺服器開啟，唯讀查看）。</p>
+  <button type="button" class="btn ghost" id="auditBtn">查看最近操作紀錄</button>
+  <pre id="auditOut" class="note" style="white-space:pre-wrap;margin:8px 0 0"></pre>
+</dialog>
+
+<dialog id="queueDlg">
+  <button type="button" class="dlg-close" id="queueClose" aria-label="關閉">✕</button>
+  <h2 style="margin:0 0 4px;padding-right:44px">待送出的記帳</h2>
+  <p class="note" style="margin:0">這些是沒有網路時先存在這台裝置的紀錄。恢復連線後會依順序自動補送，重複送出也不會重複記。</p>
+  <ul id="queueList"></ul>
+  <div class="actions">
+    <button type="button" class="btn" id="queueRetry2">立即重送</button>
+  </div>
+</dialog>
+
+<dialog id="confirmDlg">
+  <button type="button" class="dlg-close" id="confirmClose" aria-label="關閉">✕</button>
+  <form method="dialog">
+    <h2 style="margin:0 0 8px;padding-right:44px" id="confirmTitle">這格已經有資料</h2>
+    <p id="confirmText" style="white-space:pre-line;margin:0"></p>
+    <div class="actions" style="flex-wrap:wrap">
+      <button type="submit" class="btn ghost" value="cancel">取消</button>
+      <button type="submit" class="btn" value="overwrite" id="confirmOk">覆蓋</button>
+      <button type="submit" class="btn" value="accumulate" id="confirmAcc" hidden>累加</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="editDlg">
+  <button type="button" class="dlg-close" id="editClose" aria-label="關閉">✕</button>
+  <form method="dialog" id="editForm">
+    <h2 style="margin:0 0 4px;padding-right:44px" id="editTitle"></h2>
+    <p class="note" id="editCur" style="margin:0"></p>
+    <label>金額
+      <input id="editAmount" type="text" inputmode="decimal" autocomplete="off">
+    </label>
+    <label>付款方式
+      <select id="editPay"></select>
+    </label>
+    <div class="formmsg" id="editMsg" role="alert"></div>
+    <div class="actions" style="flex-wrap:wrap">
+      <button type="button" class="btn danger" id="editDelete">刪除</button>
+      <button type="button" class="btn ghost" id="editCancel">取消</button>
+      <button type="submit" class="btn" id="editSave" value="save">儲存修改</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="flowDlg">
+  <button type="button" class="dlg-close" id="flowClose" aria-label="關閉">✕</button>
+  <form method="dialog" id="flowEditForm">
+    <h2 style="margin:0 0 4px;padding-right:44px" id="flowTitle"></h2>
+    <p class="note" id="flowCur" style="margin:0"></p>
+    <label>金額
+      <input id="flowEditAmount" type="text" inputmode="decimal" autocomplete="off">
+    </label>
+    <div class="formmsg" id="flowEditMsg" role="alert"></div>
+    <div class="actions" style="flex-wrap:wrap">
+      <button type="button" class="btn danger" id="flowDelete">刪除</button>
+      <button type="button" class="btn ghost" id="flowCancel">取消</button>
+      <button type="submit" class="btn" id="flowSaveEdit">儲存修改</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="statusDlg">
+  <button type="button" class="dlg-close" id="statusClose" aria-label="關閉">✕</button>
+  <h2 style="margin:0 0 4px;padding-right:44px" id="statusTitle"></h2>
+  <p class="note" id="statusCur" style="margin:0"></p>
+  <div class="stopts" id="statusOpts"></div>
+  <div class="formmsg" id="statusMsg" role="alert"></div>
+</dialog>
+
+<dialog id="incomeDlg">
+  <button type="button" class="dlg-close" id="incomeClose" aria-label="關閉">✕</button>
+  <form method="dialog" id="incomeForm">
+    <h2 style="margin:0 0 4px;padding-right:44px" id="incomeTitle"></h2>
+    <p class="note" id="incomeCur" style="margin:0"></p>
+    <label>金額
+      <input id="incomeAmount" type="text" inputmode="decimal" autocomplete="off">
+    </label>
+    <div class="formmsg" id="incomeMsg" role="alert"></div>
+    <div class="actions">
+      <button type="button" class="btn ghost" id="incomeCancel">取消</button>
+      <button type="submit" class="btn" id="incomeSave">儲存</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
